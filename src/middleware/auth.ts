@@ -14,8 +14,7 @@ const isJwtPayload = (value: string | jwt.JwtPayload): value is jwt.JwtPayload &
   );
 };
 
-// Reads the token from "Authorization: <token>" (a "Bearer " prefix is also
-// accepted), verifies it and puts { id, name, role } on req.user.
+// Check the JWT and put the user on req.user
 export const requireAuth: RequestHandler = (req, _res, next) => {
   const header = req.headers.authorization;
   const token = header?.startsWith("Bearer ") ? header.slice(7).trim() : header?.trim();
@@ -36,5 +35,18 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
   }
 
   req.user = { id: decoded.id, name: decoded.name, role: decoded.role };
+  next();
+};
+
+// Allow only these roles (use after requireAuth)
+export const requireRole = (...roles: IJwtPayload["role"][]): RequestHandler => (req, _res, next) => {
+  if (!req.user) {
+    throw new AppError(StatusCodes.UNAUTHORIZED, "Authentication token is required");
+  }
+  if (!roles.includes(req.user.role)) {
+    throw new AppError(StatusCodes.FORBIDDEN, "You do not have permission to perform this action", {
+      role: `Requires role: ${roles.join(" or ")}`,
+    });
+  }
   next();
 };

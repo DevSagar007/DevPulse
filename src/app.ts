@@ -2,6 +2,7 @@ import express, { type Request, type Response } from "express";
 import cors from "cors";
 import { StatusCodes } from "http-status-codes";
 import authRouter from "./modules/auth/auth.router";
+import issueRouter from "./modules/issues/issues.router";
 import { globalErrorHandler, notFound } from "./middleware/errorHandler";
 import sendResponse from "./utils/sendResponse";
 
@@ -18,8 +19,9 @@ app.get("/", (_req: Request, res: Response) => {
 
 // Routes
 app.use("/api/auth", authRouter);
+app.use("/api/issues", issueRouter);
 
-// Unknown routes, then every error
+// 404 and error handlers (keep these last)
 app.use(notFound);
 app.use(globalErrorHandler);
 
