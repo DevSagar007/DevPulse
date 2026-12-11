@@ -1,25 +1,9 @@
-import { StatusCodes } from "http-status-codes";
-import AppError from "../../utils/AppError";
+import { asObject, throwIfErrors, type TFieldErrors } from "../../utils/validation";
 import type { ILoginPayload, ISignupPayload } from "./auth.interface";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-type TFieldErrors = Record<string, string>;
-
-const asObject = (body: unknown): Record<string, unknown> => {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
-    throw new AppError(StatusCodes.BAD_REQUEST, "Request body must be a JSON object");
-  }
-  return body as Record<string, unknown>;
-};
-
-const throwIfErrors = (errors: TFieldErrors): void => {
-  if (Object.keys(errors).length > 0) {
-    throw new AppError(StatusCodes.BAD_REQUEST, "Validation failed", errors);
-  }
-};
-
-// Checks the signup body and returns it trimmed and normalised.
+// Validate signup body
 export const validateSignup = (body: unknown): ISignupPayload => {
   const { name, email, password, role = "contributor" } = asObject(body);
   const errors: TFieldErrors = {};
@@ -46,7 +30,7 @@ export const validateSignup = (body: unknown): ISignupPayload => {
   };
 };
 
-// Checks the login body and returns it normalised.
+// Validate login body
 export const validateLogin = (body: unknown): ILoginPayload => {
   const { email, password } = asObject(body);
   const errors: TFieldErrors = {};
