@@ -4,8 +4,7 @@ import sendResponse from "../../utils/sendResponse";
 import { AuthService } from "./auth.service";
 import { validateLogin, validateSignup } from "./auth.validation";
 
-// Errors thrown here reach the global error handler (Express 5 forwards
-// rejected promises), so the controllers carry no try/catch.
+// No try/catch needed: Express 5 sends errors to the error handler
 
 const signUp = async (req: Request, res: Response): Promise<void> => {
   const payload = validateSignup(req.body);

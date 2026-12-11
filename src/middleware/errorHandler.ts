@@ -2,7 +2,7 @@ import type { ErrorRequestHandler, RequestHandler } from "express";
 import { StatusCodes } from "http-status-codes";
 import AppError from "../utils/AppError";
 
-// Unknown routes.
+// Route not found
 export const notFound: RequestHandler = (req, res) => {
   res.status(StatusCodes.NOT_FOUND).json({
     success: false,
@@ -11,9 +11,7 @@ export const notFound: RequestHandler = (req, res) => {
   });
 };
 
-// One place that turns every thrown error into { success: false, message, errors }.
-// Express 5 forwards rejected promises from async handlers here, so controllers
-// can simply throw.
+// Catches every error and sends { success: false, message, errors }
 export const globalErrorHandler: ErrorRequestHandler = (err: unknown, _req, res, _next) => {
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
@@ -24,7 +22,7 @@ export const globalErrorHandler: ErrorRequestHandler = (err: unknown, _req, res,
     return;
   }
 
-  // Malformed JSON body sent by the client.
+  // Broken JSON in the request body
   if (err instanceof SyntaxError && "body" in err) {
     res.status(StatusCodes.BAD_REQUEST).json({
       success: false,

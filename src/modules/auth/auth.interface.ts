@@ -1,6 +1,6 @@
 export type TUserRole = "contributor" | "maintainer";
 
-// A users row as stored, password hash included. Never send this to a client.
+// Full user row (has password, never send it)
 export interface IUserRecord {
     id: number;
     name: string;
@@ -11,10 +11,10 @@ export interface IUserRecord {
     updated_at: Date;
 }
 
-// What the API returns for a user.
+// User without password
 export type IUser = Omit<IUserRecord, "password">;
 
-// POST /api/auth/signup body, after validation.
+// Signup body
 export interface ISignupPayload {
     name: string;
     email: string;
@@ -22,7 +22,7 @@ export interface ISignupPayload {
     role: TUserRole;
 }
 
-// POST /api/auth/login body, after validation.
+// Login body
 export interface ILoginPayload {
     email: string;
     password: string;

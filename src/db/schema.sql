@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS issues (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Bring forward databases created before updated_at was added.
+-- Add updated_at to older tables that don't have it
 ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 ALTER TABLE issues ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
 

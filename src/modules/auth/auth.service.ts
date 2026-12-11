@@ -33,7 +33,7 @@ const signUpIntoDB = async (payload: ISignupPayload): Promise<IUser> => {
     if (!user) throw new Error("Insert returned no row");
     return user;
   } catch (error: unknown) {
-    // The spec answers a duplicate resource with 400 Bad Request.
+    // Email already used
     if (isUniqueViolation(error)) {
       throw new AppError(StatusCodes.BAD_REQUEST, "Email is already registered", {
         email: "An account with this email already exists",
@@ -54,8 +54,7 @@ const loginUserIntoDB = async (payload: ILoginPayload): Promise<ILoginResponse> 
   );
   const user = result.rows[0];
 
-  // Same answer for an unknown email and a wrong password, so the response
-  // does not reveal which emails have accounts.
+  // Same error for wrong email or password
   const isPasswordValid = user ? await bcrypt.compare(password, user.password) : false;
   if (!user || !isPasswordValid) {
     throw new AppError(StatusCodes.UNAUTHORIZED, "Invalid email or password");

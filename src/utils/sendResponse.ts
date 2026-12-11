@@ -6,7 +6,7 @@ interface ISendResponse<T> {
   data?: T;
 }
 
-// Every successful response has the same shape: { success, message, data? }.
+// Send { success: true, message, data }
 const sendResponse = <T>(res: Response, { statusCode, message, data }: ISendResponse<T>): void => {
   res.status(statusCode).json({
     success: true,
