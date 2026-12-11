@@ -418,12 +418,13 @@
                   "});",
                   "pm.test(\"Token payload has id, name, role\", () => {",
                   "    const token = pm.response.json().data.token;",
-                  "    const payload = JSON.parse(atob(token.split(\".\")[1].replace(/-/g, \"+\").replace(/_/g, \"/\")));",
+                  "    const payload = JSON.parse(Buffer.from(token.split(\".\")[1], \"base64\").toString());",
                   "    pm.expect(payload).to.include.keys(\"id\", \"name\", \"role\");",
                   "    pm.expect(payload).to.not.have.property(\"password\");",
                   "});",
                   "// Saved for the Issues requests (Authorization: {{contributorToken}}).",
-                  "pm.collectionVariables.set(\"contributorToken\", pm.response.json().data.token);"
+                  "pm.collectionVariables.set(\"contributorToken\", pm.response.json().data.token);",
+                  "pm.collectionVariables.set(\"contributorId\", pm.response.json().data.user.id);"
                 ]
               }
             }
@@ -655,6 +656,1276 @@
           }
         }
       ]
+    },
+    {
+      "name": "Issues",
+      "description": "Run after Auth: uses contributorToken, maintainerToken and contributorId.",
+      "item": [
+        {
+          "name": "Create issue - contributor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function checkIssueRow(issue) {",
+                  "    pm.expect(issue).to.have.all.keys(\"id\", \"title\", \"description\", \"type\", \"status\", \"reporter_id\", \"created_at\", \"updated_at\");",
+                  "    pm.expect(issue.id).to.be.a(\"number\");",
+                  "}",
+                  "function checkIssueWithReporter(issue) {",
+                  "    pm.expect(issue).to.have.all.keys(\"id\", \"title\", \"description\", \"type\", \"status\", \"reporter\", \"created_at\", \"updated_at\");",
+                  "    pm.expect(issue.reporter).to.have.all.keys(\"id\", \"name\", \"role\");",
+                  "}",
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Message is 'Issue created successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issue created successfully\");",
+                  "});",
+                  "pm.test(\"Body matches spec\", () => {",
+                  "    const issue = pm.response.json().data;",
+                  "    checkIssueRow(issue);",
+                  "    pm.expect(issue.status).to.eql(\"open\");",
+                  "    pm.expect(issue.reporter_id, \"reporter_id comes from the token\").to.eql(Number(pm.collectionVariables.get(\"contributorId\")));",
+                  "});",
+                  "pm.collectionVariables.set(\"issueId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{contributorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Database connection timeout under load\",\n  \"description\": \"Pool exhausts after 50+ concurrent queries, causing 500 errors\",\n  \"type\": \"bug\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create issue - maintainer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+                  "pm.test(\"Message is 'Issue created successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issue created successfully\");",
+                  "});",
+                  "pm.collectionVariables.set(\"maintainerIssueId\", pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{maintainerToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Add dark mode to the dashboard\",\n  \"description\": \"Pool exhausts after 50+ concurrent queries, causing 500 errors\",\n  \"type\": \"feature_request\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create issue - no token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"No token\",\n  \"description\": \"Pool exhausts after 50+ concurrent queries, causing 500 errors\",\n  \"type\": \"bug\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create issue - invalid token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "not.a.token"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Bad token\",\n  \"description\": \"Pool exhausts after 50+ concurrent queries, causing 500 errors\",\n  \"type\": \"bug\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create issue - invalid body (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});",
+                  "pm.test(\"Lists every bad field\", () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.all.keys(\"title\", \"description\", \"type\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{contributorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"\",\n  \"description\": \"too short\",\n  \"type\": \"question\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get all issues (newest first)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function checkIssueRow(issue) {",
+                  "    pm.expect(issue).to.have.all.keys(\"id\", \"title\", \"description\", \"type\", \"status\", \"reporter_id\", \"created_at\", \"updated_at\");",
+                  "    pm.expect(issue.id).to.be.a(\"number\");",
+                  "}",
+                  "function checkIssueWithReporter(issue) {",
+                  "    pm.expect(issue).to.have.all.keys(\"id\", \"title\", \"description\", \"type\", \"status\", \"reporter\", \"created_at\", \"updated_at\");",
+                  "    pm.expect(issue.reporter).to.have.all.keys(\"id\", \"name\", \"role\");",
+                  "}",
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message is 'Issues retrived successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issues retrived successfully\");",
+                  "});",
+                  "pm.test(\"Every issue has a reporter object, no reporter_id\", () => {",
+                  "    const list = pm.response.json().data;",
+                  "    pm.expect(list).to.be.an(\"array\").that.is.not.empty;",
+                  "    list.forEach(checkIssueWithReporter);",
+                  "});",
+                  "pm.test(\"Sorted newest first by default\", () => {",
+                  "    const times = pm.response.json().data.map(i => Date.parse(i.created_at));",
+                  "    pm.expect(times).to.eql([...times].sort((a, b) => b - a));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get all issues - sort=oldest",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message is 'Issues retrived successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issues retrived successfully\");",
+                  "});",
+                  "pm.test(\"Sorted oldest first\", () => {",
+                  "    const times = pm.response.json().data.map(i => Date.parse(i.created_at));",
+                  "    pm.expect(times).to.eql([...times].sort((a, b) => a - b));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues?sort=oldest",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues?sort=oldest"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get all issues - type=bug&status=open",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message is 'Issues retrived successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issues retrived successfully\");",
+                  "});",
+                  "pm.test(\"Only open bugs\", () => {",
+                  "    const list = pm.response.json().data;",
+                  "    pm.expect(list).to.not.be.empty;",
+                  "    list.forEach(i => { pm.expect(i.type).to.eql(\"bug\"); pm.expect(i.status).to.eql(\"open\"); });",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues?type=bug&status=open",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues?type=bug&status=open"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get all issues - invalid filter (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});",
+                  "pm.test(\"Lists sort and status\", () => pm.expect(pm.response.json().errors).to.have.all.keys(\"sort\", \"status\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues?sort=random&status=closed",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues?sort=random&status=closed"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get single issue",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function checkIssueRow(issue) {",
+                  "    pm.expect(issue).to.have.all.keys(\"id\", \"title\", \"description\", \"type\", \"status\", \"reporter_id\", \"created_at\", \"updated_at\");",
+                  "    pm.expect(issue.id).to.be.a(\"number\");",
+                  "}",
+                  "function checkIssueWithReporter(issue) {",
+                  "    pm.expect(issue).to.have.all.keys(\"id\", \"title\", \"description\", \"type\", \"status\", \"reporter\", \"created_at\", \"updated_at\");",
+                  "    pm.expect(issue.reporter).to.have.all.keys(\"id\", \"name\", \"role\");",
+                  "}",
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message is 'Issue retrived successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issue retrived successfully\");",
+                  "});",
+                  "pm.test(\"Body matches spec\", () => {",
+                  "    const issue = pm.response.json().data;",
+                  "    checkIssueWithReporter(issue);",
+                  "    pm.expect(issue.id).to.eql(Number(pm.collectionVariables.get(\"issueId\")));",
+                  "    pm.expect(issue.reporter.id).to.eql(Number(pm.collectionVariables.get(\"contributorId\")));",
+                  "    pm.expect(issue.reporter.role).to.eql(\"contributor\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get single issue - not found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "999999999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get single issue - invalid id (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/abc",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "abc"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update own issue - contributor",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "function checkIssueRow(issue) {",
+                  "    pm.expect(issue).to.have.all.keys(\"id\", \"title\", \"description\", \"type\", \"status\", \"reporter_id\", \"created_at\", \"updated_at\");",
+                  "    pm.expect(issue.id).to.be.a(\"number\");",
+                  "}",
+                  "function checkIssueWithReporter(issue) {",
+                  "    pm.expect(issue).to.have.all.keys(\"id\", \"title\", \"description\", \"type\", \"status\", \"reporter\", \"created_at\", \"updated_at\");",
+                  "    pm.expect(issue.reporter).to.have.all.keys(\"id\", \"name\", \"role\");",
+                  "}",
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message is 'Issue updated successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issue updated successfully\");",
+                  "});",
+                  "pm.test(\"Fields changed, reporter_id kept\", () => {",
+                  "    const issue = pm.response.json().data;",
+                  "    checkIssueRow(issue);",
+                  "    pm.expect(issue.title).to.eql(\"Updated: Database pool exhaustion fix needed\");",
+                  "    pm.expect(issue.reporter_id).to.eql(Number(pm.collectionVariables.get(\"contributorId\")));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{contributorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Updated: Database pool exhaustion fix needed\",\n  \"description\": \"Updated description with reproduction steps...\",\n  \"type\": \"bug\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update someone else's issue - contributor (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{contributorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Not my issue\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{maintainerIssueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{maintainerIssueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change status - contributor (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{contributorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"resolved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update - empty body (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{contributorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update - unknown field (400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{maintainerToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reporter_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Change status - maintainer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message is 'Issue updated successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issue updated successfully\");",
+                  "});",
+                  "pm.test(\"Status is in_progress\", () => pm.expect(pm.response.json().data.status).to.eql(\"in_progress\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{maintainerToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"in_progress\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Edit issue that is not open - contributor (409)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 409\", () => pm.response.to.have.status(409));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{contributorToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Trying to edit an in-progress issue\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update any issue - maintainer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message is 'Issue updated successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issue updated successfully\");",
+                  "});",
+                  "pm.test(\"Title and status changed\", () => {",
+                  "    const issue = pm.response.json().data;",
+                  "    pm.expect(issue.title).to.eql(\"Maintainer edited this title\");",
+                  "    pm.expect(issue.status).to.eql(\"resolved\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{maintainerToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Maintainer edited this title\",\n  \"status\": \"resolved\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update - not found (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "{{maintainerToken}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Ghost\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "999999999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete - contributor (403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 403\", () => pm.response.to.have.status(403));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{contributorToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete - no token (401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete - maintainer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message is 'Issue deleted successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issue deleted successfully\");",
+                  "});",
+                  "pm.test(\"No data field\", () => pm.expect(pm.response.json()).to.have.all.keys(\"success\", \"message\"));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{maintainerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get deleted issue (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete again (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 404\", () => pm.response.to.have.status(404));",
+                  "pm.test(\"Error shape { success:false, message, errors }\", () => {",
+                  "    const res = pm.response.json();",
+                  "    pm.expect(res.success).to.eql(false);",
+                  "    pm.expect(res.message).to.be.a(\"string\");",
+                  "    pm.expect(res).to.have.property(\"errors\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{maintainerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{issueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{issueId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete maintainer's issue (clean up)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Message is 'Issue deleted successfully'\", () => {",
+                  "    pm.expect(pm.response.json().success).to.eql(true);",
+                  "    pm.expect(pm.response.json().message).to.eql(\"Issue deleted successfully\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{maintainerToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/issues/{{maintainerIssueId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "issues",
+                "{{maintainerIssueId}}"
+              ]
+            }
+          }
+        }
+      ]
     }
   ],
   "variable": [
@@ -680,6 +1951,18 @@
     },
     {
       "key": "maintainerToken",
+      "value": ""
+    },
+    {
+      "key": "contributorId",
+      "value": ""
+    },
+    {
+      "key": "issueId",
+      "value": ""
+    },
+    {
+      "key": "maintainerIssueId",
       "value": ""
     }
   ]
