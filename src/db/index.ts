@@ -1,16 +1,16 @@
-import { Pool } from "pg"
+import pg from "pg"
 import { readFile } from "node:fs/promises"
 import config from "../config"
 
-if (!config.connect_string) {
-    throw new Error("CONNECTIONSTRING is missing in .env")
-}
+// pg returns BIGINT (OID 20) as a string to avoid precision loss. Our ids stay
+// far below 2^53, so parse them as numbers: the API returns "id": 1, not "1".
+pg.types.setTypeParser(20, (value) => Number.parseInt(value, 10))
 
-const pool = new Pool({
+const pool = new pg.Pool({
     connectionString: config.connect_string
 })
 
-// connect DB async function
+// Create the tables (idempotent) and check the connection.
 const initDB = async () => {
     try {
         const schema = await readFile(new URL("./schema.sql", import.meta.url), "utf8")

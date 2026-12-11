@@ -1,4 +1,5 @@
 import bcrypt from "bcrypt";
+import { StatusCodes } from "http-status-codes";
 import AppError from "../../utils/AppError";
 import { pool } from "../../db";
 import { generateToken } from "../../utils/jwt";
@@ -7,94 +8,63 @@ import type {
   ILoginResponse,
   ISignupPayload,
   IUser,
+  IUserRecord,
 } from "./auth.interface";
 
-//signUpDb
-const signUpDb = async (payload: ISignupPayload): Promise<IUser> => {
+const SALT_ROUNDS = 10;
+const PG_UNIQUE_VIOLATION = "23505";
+
+const isUniqueViolation = (error: unknown): boolean =>
+  typeof error === "object" && error !== null &&
+  "code" in error && error.code === PG_UNIQUE_VIOLATION;
+
+const signUpIntoDB = async (payload: ISignupPayload): Promise<IUser> => {
   const { name, email, password, role } = payload;
-  const hashedPassword = await bcrypt.hash(password, 10);
+  const hashedPassword = await bcrypt.hash(password, SALT_ROUNDS);
 
   try {
-    const result = await pool.query(
+    const result = await pool.query<IUser>(
       `INSERT INTO users (name, email, password, role)
        VALUES ($1, $2, $3, $4)
        RETURNING id, name, email, role, created_at, updated_at`,
-      [name, email, hashedPassword, role ?? "contributor"]
+      [name, email, hashedPassword, role]
     );
-    const user = result.rows[0] as IUser;
-    return { ...user, id: Number(user.id) };
+    const user = result.rows[0];
+    if (!user) throw new Error("Insert returned no row");
+    return user;
   } catch (error: unknown) {
-    if (
-      typeof error === "object" && error !== null &&
-      "code" in error && error.code === "23505"
-    ) {
-      throw new AppError(409, "An account with this email already exists");
+    // The spec answers a duplicate resource with 400 Bad Request.
+    if (isUniqueViolation(error)) {
+      throw new AppError(StatusCodes.BAD_REQUEST, "Email is already registered", {
+        email: "An account with this email already exists",
+      });
     }
     throw error;
   }
 };
 
-// updateUserDb
-const updateUserDb = async (
-  id: string,
-  payload: Partial<ISignupPayload>
-): Promise<IUser | null> => {
-  const { name, email, password, role } = payload;
-
-  // Hash password with bcrypt
-  const hashedPassword = password ? await bcrypt.hash(password, 10) : null;
-
-  // Create User query
-  const result = await pool.query(
-    `UPDATE users
-     SET name = COALESCE($1, name),
-         email = COALESCE($2, email),
-         password = COALESCE($3, password),
-         role = COALESCE($4, role)
-     WHERE id = $5
-     RETURNING id, name, email, role, created_at`,
-    [name ?? null, email ?? null, hashedPassword, role ?? null, id]
-  );
-
-  return result.rows[0] ?? null;
-};
-
-const loginUserIntoDB = async (
-  payload: ILoginPayload
-): Promise<ILoginResponse | null> => {
+const loginUserIntoDB = async (payload: ILoginPayload): Promise<ILoginResponse> => {
   const { email, password } = payload;
 
-  const result = await pool.query(
+  const result = await pool.query<IUserRecord>(
     `SELECT id, name, email, password, role, created_at, updated_at
      FROM users
      WHERE email = $1`,
     [email]
   );
+  const user = result.rows[0];
 
-  const user = result.rows[0] as IUser | undefined;
-
-  if (!user || !user.password || !user.id || !user.role) {
-    return null;
+  // Same answer for an unknown email and a wrong password, so the response
+  // does not reveal which emails have accounts.
+  const isPasswordValid = user ? await bcrypt.compare(password, user.password) : false;
+  if (!user || !isPasswordValid) {
+    throw new AppError(StatusCodes.UNAUTHORIZED, "Invalid email or password");
   }
 
-  const isPasswordValid = await bcrypt.compare(password, user.password);
-
-  if (!isPasswordValid) {
-    return null;
-  }
-
-  const token = generateToken({
-    id: Number(user.id),
-    name: user.name,
-    role: user.role,
-  });
-
+  const token = generateToken({ id: user.id, name: user.name, role: user.role });
   const { password: _password, ...safeUser } = user;
 
-  return {
-    token,
-    user: safeUser,
-  };
+  return { token, user: safeUser };
 };
 
-export { signUpDb, updateUserDb, loginUserIntoDB };
+export const AuthService = { signUpIntoDB, loginUserIntoDB };

@@ -1,42 +1,26 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
+import { StatusCodes } from "http-status-codes";
 import authRouter from "./modules/auth/auth.router";
+import { globalErrorHandler, notFound } from "./middleware/errorHandler";
+import sendResponse from "./utils/sendResponse";
+
 const app = express();
 
 // Middleware
 app.use(cors());
 app.use(express.json());
 
-// Check route
-app.get('/', (req: Request, res: Response) => {
-    res.status(200).json({
-        success: true,
-        message: "DevPuls Api is running!"
-    })
-})
+// Health check
+app.get("/", (_req: Request, res: Response) => {
+    sendResponse(res, { statusCode: StatusCodes.OK, message: "DevPulse API is running!" });
+});
 
-app.post('/', async (req, res) => {
-    console.log(req.body);
-})
+// Routes
+app.use("/api/auth", authRouter);
 
-// Auth route 
-app.use("/api/auth", authRouter)
+// Unknown routes, then every error
+app.use(notFound);
+app.use(globalErrorHandler);
 
 export default app;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

@@ -1,27 +1,28 @@
+export type TUserRole = "contributor" | "maintainer";
 
-export interface IUser {
-    id?: number;
+// A users row as stored, password hash included. Never send this to a client.
+export interface IUserRecord {
+    id: number;
     name: string;
     email: string;
-    password?: string;
-    role?: "contributor" | "maintainer";
-    created_at?: Date;
-    updated_at?: Date;
+    password: string;
+    role: TUserRole;
+    created_at: Date;
+    updated_at: Date;
 }
 
+// What the API returns for a user.
+export type IUser = Omit<IUserRecord, "password">;
+
+// POST /api/auth/signup body, after validation.
 export interface ISignupPayload {
     name: string;
     email: string;
     password: string;
-    role?: "contributor" | "maintainer";
+    role: TUserRole;
 }
 
-export interface IAuthUser {
-    id: number;
-    name: string;
-    role: "contributor" | "maintainer";
-}
-
+// POST /api/auth/login body, after validation.
 export interface ILoginPayload {
     email: string;
     password: string;
@@ -29,5 +30,5 @@ export interface ILoginPayload {
 
 export interface ILoginResponse {
     token: string;
-    user: Omit<IUser, "password">;
+    user: IUser;
 }
