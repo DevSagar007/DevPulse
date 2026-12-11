@@ -1,4 +1,5 @@
 import bcrypt from "bcrypt";
+import AppError from "../../utils/AppError";
 import { pool } from "../../db";
 import { generateToken } from "../../utils/jwt";
 import type {
@@ -9,18 +10,28 @@ import type {
 } from "./auth.interface";
 
 //signUpDb
-const signUpDb = async (payload: ISignupPayload): Promise<IUser | null> => {
+const signUpDb = async (payload: ISignupPayload): Promise<IUser> => {
   const { name, email, password, role } = payload;
   const hashedPassword = await bcrypt.hash(password, 10);
 
-  const result = await pool.query(
-    `INSERT INTO users (name, email, password, role)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, name, email, role, created_at`,
-    [name, email, hashedPassword, role ?? "contributor"]
-  );
-
-  return result.rows[0] ?? null;
+  try {
+    const result = await pool.query(
+      `INSERT INTO users (name, email, password, role)
+       VALUES ($1, $2, $3, $4)
+       RETURNING id, name, email, role, created_at, updated_at`,
+      [name, email, hashedPassword, role ?? "contributor"]
+    );
+    const user = result.rows[0] as IUser;
+    return { ...user, id: Number(user.id) };
+  } catch (error: unknown) {
+    if (
+      typeof error === "object" && error !== null &&
+      "code" in error && error.code === "23505"
+    ) {
+      throw new AppError(409, "An account with this email already exists");
+    }
+    throw error;
+  }
 };
 
 // updateUserDb
@@ -73,7 +84,7 @@ const loginUserIntoDB = async (
   }
 
   const token = generateToken({
-    id: user.id,
+    id: Number(user.id),
     name: user.name,
     role: user.role,
   });

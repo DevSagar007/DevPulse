@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { loginUserIntoDB, signUpDb, updateUserDb } from "./auth.service";
+import AppError from "../../utils/AppError";
 
 const getErrorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : "Unexpected error";
@@ -7,16 +8,44 @@ const getErrorMessage = (error: unknown): string =>
 // Sign up user
 const signUp = async (req: Request, res: Response) => {
   try {
-    const user = await signUpDb(req.body);
+    const body: unknown = req.body;
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      throw new AppError(400, "Request body must be an object");
+    }
+    const values = body as Record<string, unknown>;
+    const { name, email, password } = values;
+    const role = values.role ?? "contributor";
+
+    if (typeof name !== "string" || !name.trim()) {
+      throw new AppError(400, "Name is required");
+    }
+    if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      throw new AppError(400, "A valid email is required");
+    }
+    if (typeof password !== "string" || password.length === 0) {
+      throw new AppError(400, "Password is required");
+    }
+    if (role !== "contributor" && role !== "maintainer") {
+      throw new AppError(400, "Role must be contributor or maintainer");
+    }
+
+    const user = await signUpDb({
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      password,
+      role,
+    });
     res.status(201).json({
       success: true,
-      message: "User created successfully",
+      message: "User registered successfully",
       data: user,
     });
   } catch (error) {
-    res.status(500).json({
+    const statusCode = error instanceof AppError ? error.statusCode : 500;
+    res.status(statusCode).json({
       success: false,
       message: getErrorMessage(error),
+      errors: statusCode === 400 ? getErrorMessage(error) : undefined,
     });
   }
 };

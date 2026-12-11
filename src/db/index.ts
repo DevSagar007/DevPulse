@@ -1,4 +1,5 @@
 import { Pool } from "pg"
+import { readFile } from "node:fs/promises"
 import config from "../config"
 
 if (!config.connect_string) {
@@ -12,6 +13,8 @@ const pool = new Pool({
 // connect DB async function
 const initDB = async () => {
     try {
+        const schema = await readFile(new URL("./schema.sql", import.meta.url), "utf8")
+        await pool.query(schema)
         const result = await pool.query("SELECT NOW()")
         console.log("Database connected successfully")
         console.log("Database time:", result.rows[0].now)

@@ -16,6 +16,12 @@ export interface ISignupPayload {
     role?: "contributor" | "maintainer";
 }
 
+export interface IAuthUser {
+    id: number;
+    name: string;
+    role: "contributor" | "maintainer";
+}
+
 export interface ILoginPayload {
     email: string;
     password: string;
