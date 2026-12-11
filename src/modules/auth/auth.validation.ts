@@ -1,5 +1,5 @@
-import { asObject, throwIfErrors, type TFieldErrors } from "../../utils/validation";
-import type { ILoginPayload, ISignupPayload } from "./auth.interface";
+import { asObject, isOneOf, throwIfErrors, type TFieldErrors } from "../../utils/validation";
+import { USER_ROLES, type ILoginPayload, type ISignupPayload } from "./auth.interface";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -17,8 +17,8 @@ export const validateSignup = (body: unknown): ISignupPayload => {
   if (typeof password !== "string" || password.length === 0) {
     errors.password = "Password is required";
   }
-  if (role !== "contributor" && role !== "maintainer") {
-    errors.role = "Role must be contributor or maintainer";
+  if (!isOneOf(role, USER_ROLES)) {
+    errors.role = `Role must be one of: ${USER_ROLES.join(", ")}`;
   }
   throwIfErrors(errors);
 

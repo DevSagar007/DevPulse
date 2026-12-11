@@ -1,4 +1,5 @@
-export type TUserRole = "contributor" | "maintainer";
+export const USER_ROLES = ["contributor", "maintainer"] as const;
+export type TUserRole = (typeof USER_ROLES)[number];
 
 // Full user row (has password, never send it)
 export interface IUserRecord {
