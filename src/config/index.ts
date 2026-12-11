@@ -1,10 +1,13 @@
 import dotenv from "dotenv"
 import path from "path"
 
+// Load .env locally (on Vercel/Render the env vars are set in the dashboard)
 dotenv.config({
-    path: path.join(process.cwd(), '.env')
+    path: path.join(process.cwd(), '.env'),
+    quiet: true,
 })
 const config = {
+    port: Number(process.env.PORT) || 5000,
     connect_string: process.env.CONNECTIONSTRING as string,
     jwt_secret: process.env.JWT_SECRET as string,
     jwt_expires_in: process.env.JWT_EXPIRES_IN ?? "7d",

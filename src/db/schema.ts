@@ -1,3 +1,5 @@
+// Database tables. Safe to run many times.
+export const schemaSQL = `
 CREATE TABLE IF NOT EXISTS users (
   id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name VARCHAR(150) NOT NULL,
@@ -21,10 +23,7 @@ CREATE TABLE IF NOT EXISTS issues (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- Add updated_at to older tables that don't have it
-ALTER TABLE users ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
-ALTER TABLE issues ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
-
+-- Refresh updated_at on every UPDATE
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -42,3 +41,4 @@ DROP TRIGGER IF EXISTS issues_set_updated_at ON issues;
 CREATE TRIGGER issues_set_updated_at
 BEFORE UPDATE ON issues
 FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+`;

@@ -1,13 +1,10 @@
-import dotenv from "dotenv";
 import app from "./app";
+import config from "./config";
 import { initDB } from "./db";
 
-dotenv.config();
-
-const PORT = process.env.PORT || 5000;
-
+// Local / Render: create tables, then start listening
 initDB().then(() => {
-    app.listen(PORT, () => {
-        console.log(`Example app listening on port ${PORT}`)
+    app.listen(config.port, () => {
+        console.log(`DevPulse API listening on port ${config.port}`)
     })
 })
