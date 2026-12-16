@@ -174,5 +174,5 @@ Each module has its own router, controller, service, validation and interface fi
 
 1. Import the GitHub repository in Vercel.
 2. Add `CONNECTIONSTRING`, `JWT_SECRET` and `JWT_EXPIRES_IN` under **Environment Variables**.
-3. Deploy. Vercel detects the Express app from `src/app.ts`.
+3. Deploy. `vercel.json` tells Vercel to run `npm run build` and serve `dist/app.js`.
 4. Run `npm run db:init` once against the production database if its tables do not exist yet.
